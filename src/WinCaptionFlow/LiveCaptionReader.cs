@@ -6,7 +6,7 @@ namespace WinCaptionFlow;
 
 internal enum SourceState { Closed, WaitingForControl, WaitingForSpeech, Reading, Unavailable }
 
-internal sealed record Snapshot(SourceState State, string Text = "", string Method = "");
+internal sealed record Snapshot(SourceState State, string Text = "", string Method = "", nint Window = 0);
 
 // All COM calls run serially outside the WinUI dispatcher. A failed read invalidates
 // the cached element, for example when the system replaces its caption window.
@@ -17,14 +17,17 @@ internal sealed class LiveCaptionReader(bool diagnostics = false)
     private IUIAutomation? automation;
     private IUIAutomationElement? caption;
     private long refreshAt;
+    private nint sourceWindow;
+    [DllImport("user32.dll")] private static extern bool IsWindow(nint window);
 
     public Snapshot Read()
     {
         try
         {
-            if (caption is null || Environment.TickCount64 >= refreshAt)
+            if (caption is null || !IsWindow(sourceWindow) || Environment.TickCount64 >= refreshAt)
             {
                 var handle = FindWindow();
+                sourceWindow = handle;
                 caption = null;
                 if (handle == IntPtr.Zero) return new(SourceState.Closed);
 
@@ -48,8 +51,8 @@ internal sealed class LiveCaptionReader(bool diagnostics = false)
             }
 
             return string.IsNullOrWhiteSpace(text)
-                ? new(SourceState.WaitingForSpeech)
-                : new(SourceState.Reading, text.Trim(), method);
+                ? new(SourceState.WaitingForSpeech, Window: sourceWindow)
+                : new(SourceState.Reading, text.Trim(), method, sourceWindow);
         }
         catch (Exception ex) when (ex is COMException or InvalidComObjectException or
                                    InvalidOperationException or System.ComponentModel.Win32Exception)

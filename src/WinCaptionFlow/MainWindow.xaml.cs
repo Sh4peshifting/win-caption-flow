@@ -34,6 +34,7 @@ public sealed partial class MainWindow : Window
             CaptionPage.Visibility = showSettings ? Visibility.Collapsed : Visibility.Visible;
         };
         shortcut = new(WinRT.Interop.WindowNative.GetWindowHandle(this));
+        shortcut.Pressed += ToggleTyping;
         Closed += (_, _) => shortcut.Dispose();
         if (settings.Initialize() is string error)
         {
@@ -47,6 +48,7 @@ public sealed partial class MainWindow : Window
         ShowOff(registration);
         Preferences.Apply = value =>
         {
+            StopTyping();
             var failure = shortcut.Change(value, settings);
             ShowOff(failure);
             return failure;
@@ -65,6 +67,7 @@ public sealed partial class MainWindow : Window
         Closed += (_, _) =>
         {
             closed = true;
+            StopTyping();
             timer.Stop();
         };
         if (probing)
@@ -79,6 +82,7 @@ public sealed partial class MainWindow : Window
 
     private void Retry_Click(object sender, RoutedEventArgs e)
     {
+        StopTyping();
         reader = new(probing);
         previous = null;
         Status.Text = "正在重新连接…";
@@ -90,12 +94,17 @@ public sealed partial class MainWindow : Window
         if (busy || closed) return;
         busy = true;
         var source = reader;
+        long token = generation;
         try
         {
-            var result = await Task.Run(source.Read);
-            if (closed || source != reader || previous == result) return;
+            var result = await Task.Run(testSource ?? source.Read);
+            if (closed || source != reader) return;
+            await UpdateTyping(result, token);
+            if (closed || source != reader) return;
+            timer.Interval = TimeSpan.FromMilliseconds(target != null ? 250 :
+                result.State == SourceState.Reading ? 300 : 900);
+            if (previous == result) return;
             previous = result;
-            timer.Interval = TimeSpan.FromMilliseconds(result.State == SourceState.Reading ? 300 : 900);
             Display(result);
         }
         finally { busy = false; }
