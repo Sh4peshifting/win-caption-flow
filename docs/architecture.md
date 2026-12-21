@@ -1,6 +1,6 @@
 # 技术方案与待验证项
 
-建议采用 C#、.NET、Windows App SDK 和 WinUI 3。首个验证版本以 Windows 11 x64 为目标。依赖版本在建立 GitHub Actions 构建时按兼容性选定并固定。以下是实现方案，尚未经过运行验证。
+当前最小版本使用 C#、.NET 10、Windows App SDK 1.8.12 和 WinUI 3，目标为 Windows 11 x64。项目依赖见 [WinCaptionFlow.csproj](../src/WinCaptionFlow/WinCaptionFlow.csproj)，构建步骤见 [Windows 工作流](../.github/workflows/windows.yml)。分段、历史列表、热键和焦点输入仍处于设计阶段。
 
 ## 先验证三项关键能力
 
@@ -10,7 +10,7 @@
 
 ## 字幕获取
 
-由独立适配器在后台定位系统字幕窗口及其正文节点。优先验证 UI Automation 的 TextPattern、可访问名称和文本变化事件，必要时对同一节点低频轮询。避免依赖某个界面语言的窗口标题，避免把字幕窗口的按钮名称混入正文。
+[LiveCaptionReader](../src/WinCaptionFlow/LiveCaptionReader.cs) 在后台定位系统目录下的 LiveCaptions.exe 主窗口，通过 UI Automation 按 AutomationId 查找 `CaptionsTextBlock`。先读取 CurrentName，空值时尝试 TextPattern。读取中每 300 毫秒轮询，等待中每 900 毫秒重试。缓存的节点每 3 秒重新定位一次，读取错误时丢弃。界面只处理变化的快照，不遍历其他应用的文字。
 
 [微软的文本控件规范](https://learn.microsoft.com/en-us/windows/win32/winauto/uiauto-supporttextcontroltype)允许文本控件不提供 TextPattern。实时字幕窗口的具体结构和事件支持需要逐版实测。窗口失效时释放订阅，取消旧读取任务，提示连接中断，重试后重新定位。只向界面线程派发状态或段落变化。
 
@@ -32,7 +32,7 @@
 
 ## 单文件与配置
 
-按 [Windows App SDK 分发说明](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/choose-distribution-path)验证非打包、自包含的 WinUI 3 发布方式。Windows App SDK 1.5 起支持该场景。计划使用 `WindowsPackageType=None`、`WindowsAppSDKSelfContained=true`、`SelfContained=true` 和 `PublishSingleFile=true`，结合选定版本核对原生依赖及资源打包要求。
+按 [Windows App SDK 分发说明](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/unpackage-winui-app?tabs=csharp)采用非打包、自包含的 WinUI 3 发布方式。设置 `WindowsPackageType=None`、`WindowsAppSDKSelfContained=true`、`SelfContained=true`、`EnableMsixTooling=true`、`PublishSingleFile=true` 和 `IncludeAllContentForSelfExtract=true`。
 
 单文件指用户只需取得一个 EXE，运行时可能解包依赖。以 `Environment.ProcessPath` 定位原始可执行文件，配置不得跟随当前工作目录或解包目录。初始内容建议如下。
 

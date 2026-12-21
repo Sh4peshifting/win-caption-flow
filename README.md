@@ -1,14 +1,21 @@
 # Win Caption Flow
 
-Win Caption Flow 是一款规划中的 Windows 11 会议字幕工具。它将读取系统的实时字幕，把连续发言整理成带时间戳的段落，方便你挑选问题、复制到 ChatGPT 等应用，检查后自行发送。
+Win Caption Flow 是一款 Windows 11 会议字幕工具。当前版本用 WinUI 3 显示系统实时字幕的最新正文，可以选中文字或点击“复制字幕”复制当前内容。
 
-**当前进度**　仓库已完成需求、技术方案和验收计划的整理。应用代码、GitHub Actions 工作流和可执行文件尚未提供。
+## 下载与使用
 
-## 预期使用方式
+1. 登录 GitHub，打开 [Windows x64 构建](https://github.com/Sh4peshifting/win-caption-flow/actions/workflows/windows.yml)，选择 `master` 上最近一次成功运行，在 Artifacts 下载 `WinCaptionFlow.exe`。
+2. 将 EXE 放在可写目录中，双击运行。首次启动可能需要等待依赖解包。程序在 EXE 同目录创建 `settings.json`，无需在本机安装开发环境。
+3. 按 `Win + Ctrl + L` 打开系统实时字幕。首次使用按系统提示完成语言设置，播放与所选语言匹配的语音。应用会自动连接，若迟迟没有正文，可点击“重新连接”。
+4. 等待字幕更新，点击“复制字幕”后粘贴到目标应用，检查内容并自行发送。
 
-1. 在 Windows 11 上按 `Win + Ctrl + L` 打开系统实时字幕，按系统提示完成首次设置，确认会议声音能产生可见字幕。
-2. 运行 `WinCaptionFlow.exe`，在字幕页查看按时间排列的发言。点击某段旁的“复制”，或勾选多段后点击“复制所选”。
-3. 也可以在“设置”页配置全局快捷键。将光标放入目标输入框，按一次开始输入后续字幕，再按一次停止。检查文字后自行发送。
+**下载提示**　当前工作流直接上传 EXE。若使用 `gh run download` 遇到 `zip: not a valid zip file`（已在 gh 2.102.0 复现），请通过上面的 GitHub 网页下载。可用 `Get-FileHash .\WinCaptionFlow.exe` 与同一次运行的启动检查步骤中打印的 SHA-256 比对。
+
+**当前限制**　界面只显示最近一次读取到的非空正文，断开后保留最后一帧。系统滚出或修订的内容可能随更新消失。底部时间是最近一次更新的时间，不会复制到剪贴板。
+
+## 后续计划
+
+计划将字幕整理成带时间戳的段落，支持逐段复制、多选复制，并在独立设置页配置向焦点输入框实时输入的快捷键。这些功能尚未实现。
 
 例如，列表中显示以下三段虚构的会议发言。
 
@@ -25,10 +32,10 @@ Win Caption Flow 是一款规划中的 Windows 11 会议字幕工具。它将读
 需要提前备份吗？
 ```
 
-## 运行与交付目标
+## 运行环境与隐私
 
 - 使用 WinUI 3 原生控件。系统实时字幕要求 Windows 11 22H2 或更高版本，具体应用兼容范围待实机验证。首次使用可能需要下载语言文件，详见 [Microsoft 实时字幕指南](https://support.microsoft.com/en-us/accessibility/windows/use-live-captions-to-better-understand-audio)。
-- 通过 GitHub Actions 构建单个可执行文件。将它放在可写目录，双击运行。首次运行会在旁边创建 `settings.json`。
+- 当前提供 x64 构建。已在 Windows 11 26H2 的中文实时字幕环境中验证正文读取。详见[验证记录](docs/verification.md)。
 - 应用不自行录音，不保存会议历史，也不直接连接 ChatGPT。复制的文字可能进入系统剪贴板历史。实时输入的文字由目标应用接收，请在分享前确认会议内容可以外发。
 
 ## 项目文档
