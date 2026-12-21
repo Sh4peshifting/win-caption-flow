@@ -18,7 +18,7 @@
                                 PreviewKeyDown="Record_KeyDown" LostFocus="Record_LostFocus"/>
                         <Button x:Name="Save" Style="{ThemeResource AccentButtonStyle}" Content="保存"
                                 Click="Save_Click" IsEnabled="False"/>
-                        <Button Content="解除绑定" Click="Clear_Click"/>
+                        <Button x:Name="Clear" Content="解除绑定" Click="Clear_Click"/>
                     </StackPanel>
                     <InfoBar x:Name="Result" IsOpen="False"/>
                 </StackPanel>

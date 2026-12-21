@@ -43,7 +43,7 @@ public sealed partial class MainWindow : Window
         }
 
         var args = Environment.GetCommandLineArgs();
-        bool diagnostics = args is [_, "--smoke-test" or "--check-list" or "--probe" or "--check-input", ..];
+        bool diagnostics = args is [_, "--smoke-test" or "--check-list" or "--probe" or "--check-input" or "--check-binding", ..];
         string? registration = diagnostics ? null : shortcut.Change(settings.Binding);
         Preferences.ShowBinding(shortcut.Current, registration);
         ShowOff(registration);
@@ -55,6 +55,11 @@ public sealed partial class MainWindow : Window
             return failure;
         };
         if (args is [_, "--smoke-test"]) return;
+        if (args is [_, "--check-binding"])
+        {
+            ((FrameworkElement)Content).Loaded += (_, _) => DispatcherQueue.TryEnqueue(CheckBinding);
+            return;
+        }
         if (args is [_, "--check-list", ..])
         {
             ((FrameworkElement)Content).Loaded += (_, _) =>
