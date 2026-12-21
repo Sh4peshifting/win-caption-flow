@@ -48,6 +48,16 @@ jobs:
           $path = 'artifacts/publish/settings.json'
           $settings = Get-Content $path -Raw | ConvertFrom-Json
           if ($settings.schemaVersion -ne 1 -or $null -ne $settings.hotkey) { throw 'Invalid defaults' }
+          $log = Join-Path $env:RUNNER_TEMP 'list-check.txt'
+          $check = Start-Process -FilePath $exe -ArgumentList '--check-list --clipboard' -PassThru -WindowStyle Hidden -RedirectStandardOutput $log
+          if (!$check.WaitForExit(30000)) {
+            $check.Kill()
+            throw 'List check timed out'
+          }
+          Get-Content $log
+          if ($check.ExitCode -ne 0 -or !(Select-String -Path $log -SimpleMatch -Pattern 'PASS Windows clipboard' -Quiet)) {
+            throw 'List or clipboard check failed'
+          }
           Set-Content $path -NoNewline -Value '{broken'
           Test-Startup
           if ((Get-Content $path -Raw) -ne '{broken') { throw 'Damaged settings overwritten' }

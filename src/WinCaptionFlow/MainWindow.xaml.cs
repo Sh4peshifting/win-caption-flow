@@ -31,6 +31,12 @@ public sealed partial class MainWindow : Window
 
         var args = Environment.GetCommandLineArgs();
         if (args is [_, "--smoke-test"]) return;
+        if (args is [_, "--check-list", ..])
+        {
+            ((FrameworkElement)Content).Loaded += (_, _) =>
+                DispatcherQueue.TryEnqueue(() => CheckList(args is [_, _, "--clipboard"]));
+            return;
+        }
 
         timer.Interval = TimeSpan.FromMilliseconds(300);
         timer.Tick += Poll;
@@ -176,8 +182,12 @@ public sealed partial class MainWindow : Window
         {
             var data = new DataPackage();
             data.SetText(text);
-            Clipboard.SetContent(data);
-            Clipboard.Flush();
+            if (captureCopy) checkedPackage = data;
+            else
+            {
+                Clipboard.SetContent(data);
+                Clipboard.Flush();
+            }
             Footer.Text = $"已复制 {rows.Length} 段";
         }
         catch (Exception)
