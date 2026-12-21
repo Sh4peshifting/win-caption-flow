@@ -168,7 +168,7 @@ public sealed partial class MainWindow : Window
 
     private void CopyRow_Click(object sender, RoutedEventArgs args)
     {
-        if (sender is Button { Tag: CaptionRow row }) Copy([row]);
+        if (sender is Button { DataContext: CaptionRow row }) Copy([row]);
     }
 
     private void CopySelected_Click(object sender, RoutedEventArgs args) =>
