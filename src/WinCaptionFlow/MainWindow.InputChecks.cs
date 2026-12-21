@@ -9,6 +9,7 @@ public sealed partial class MainWindow
     // the test chord to another window, or print editor or caption contents.
     private async void CheckInput(string? marker)
     {
+        Console.OutputEncoding = System.Text.Encoding.UTF8;
         Environment.ExitCode = 1;
         var box = new TextBox { Header = "实时输入测试", Text = "原文", AcceptsReturn = true };
         var other = new TextBox { Header = "切换焦点测试" };
@@ -58,9 +59,13 @@ public sealed partial class MainWindow
         {
             host.Activate();
             await Until(() => NativeInput.GetForegroundWindow() == testWindow, "test focus", 10000);
-            box.Focus(FocusState.Programmatic);
+            await Until(() => box.IsLoaded, "editor load");
+            await Task.Delay(600);
+            Assert(box.Focus(FocusState.Programmatic), "editor focus");
+            await Task.Delay(200);
             box.Select(box.Text.Length, 0);
-            await Task.Delay(350);
+            await Task.Delay(250);
+            Assert(box.SelectionLength == 0 && box.FocusState != FocusState.Unfocused, "caret without selection");
             Assert(shortcut.Change(new(7, 120)) == null, "register Ctrl Alt Shift F9");
             using (var competing = new GlobalShortcut(testWindow))
             {
@@ -68,7 +73,8 @@ public sealed partial class MainWindow
                     shortcut.Current == new Shortcut(7, 120), "conflict retains active chord");
             }
             await Press();
-            Assert(target != null, "background hotkey activated with focused edit control / " + InputStatus.Text);
+            if (target == null) throw new InvalidOperationException(InputStatus.Text);
+            Assert(true, "background hotkey activated with focused edit control");
             if (marker != null)
             {
                 Console.WriteLine("READY");
@@ -114,8 +120,13 @@ public sealed partial class MainWindow
         catch (Exception ex) { Console.WriteLine($"FAIL {ex.GetType().Name}: {ex.Message}"); }
         finally
         {
+            timer.Stop();
             StopTyping();
+            shortcut.Change(null);
+            for (int i = 0; busy && i < 60; i++) await Task.Delay(50);
+            await Task.Delay(300);
             if (!hostClosed) host.Close();
+            await Task.Delay(350);
             if (!closed) Close();
         }
     }

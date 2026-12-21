@@ -40,7 +40,7 @@ public sealed partial class MainWindow
             // Take a fresh baseline instead of the preceding timer tick. Never
             // share the polling reader's cached COM element across concurrent calls.
             var baseline = Task.Run(testSource ?? new LiveCaptionReader().Read);
-            var editor = await Task.Run(() => EditorTarget.Capture(window));
+            var editor = await Task.Run(() => EditorTarget.Capture(window, testWindow != 0));
             var initial = await baseline;
             if (generation != token) return;
             if (editor == null || window != NativeInput.GetForegroundWindow())
@@ -82,7 +82,7 @@ public sealed partial class MainWindow
                 StopTyping("无法确定新旧字幕边界，请核对后重新开启。");
                 return;
             }
-            var focused = await Task.Run(() => EditorTarget.Capture(editor.Window));
+            var focused = await Task.Run(() => EditorTarget.Capture(editor.Window, testWindow != 0));
             if (token != generation || tail == null) return;
             if (!editor.Matches(focused) || NativeInput.GetForegroundWindow() != editor.Window)
             {

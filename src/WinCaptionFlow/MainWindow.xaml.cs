@@ -28,7 +28,7 @@ public sealed partial class MainWindow : Window
         Navigation.SelectedItem = CaptionsTab;
         Navigation.SelectionChanged += (_, _) =>
         {
-            bool showSettings = Navigation.SelectedItem == SettingsTab;
+            bool showSettings = ReferenceEquals(Navigation.SelectedItem, SettingsTab);
             Preferences.CancelRecording();
             Preferences.Visibility = showSettings ? Visibility.Visible : Visibility.Collapsed;
             CaptionPage.Visibility = showSettings ? Visibility.Collapsed : Visibility.Visible;
@@ -43,7 +43,8 @@ public sealed partial class MainWindow : Window
         }
 
         var args = Environment.GetCommandLineArgs();
-        string? registration = args.Length == 1 ? shortcut.Change(settings.Binding) : null;
+        bool diagnostics = args is [_, "--smoke-test" or "--check-list" or "--probe" or "--check-input", ..];
+        string? registration = diagnostics ? null : shortcut.Change(settings.Binding);
         Preferences.ShowBinding(shortcut.Current, registration);
         ShowOff(registration);
         Preferences.Apply = value =>
