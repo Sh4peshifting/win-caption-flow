@@ -72,6 +72,9 @@ public sealed partial class MainWindow : Window
         };
         if (probing)
             RunProbe(args.ElementAtOrDefault(2));
+        if (args is [_, "--check-input", ..])
+            ((FrameworkElement)Content).Loaded += (_, _) =>
+                DispatcherQueue.TryEnqueue(() => CheckInput(args.ElementAtOrDefault(2)));
     }
 
     private void ShowOff(string? reason = null)

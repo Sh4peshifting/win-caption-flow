@@ -4,6 +4,7 @@ namespace WinCaptionFlow;
 
 internal sealed record Shortcut(uint Modifiers, uint Key)
 {
+    [System.Text.Json.Serialization.JsonIgnore]
     public bool Valid => Modifiers is >= 1 and <= 7 && (Modifiers & 3) != 0 &&
         Key is >= 48 and <= 57 or >= 65 and <= 90 or >= 112 and <= 122;
 
