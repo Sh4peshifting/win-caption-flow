@@ -80,4 +80,16 @@ try
         "preserve unknown binding");
 }
 finally { File.Delete(path); }
+var tail = new LiveTail("旧句。请问");
+Check(tail.Observe("旧句。请问明天", 100) && tail.TakeStable(699) == "", "exclude old and unstable text");
+Check(tail.Observe("请问明天三点", 500) && tail.TakeStable(700) == "明天", "mid-sentence start across scroll");
+Check(tail.Observe("请问明天四点", 800) && tail.TakeStable(1100) == "" &&
+    tail.TakeStable(1400) == "四点" && tail.TakeStable(2100) == "", "revise before commit, deliver once");
+Check(!tail.Observe("请问明天五点", 2200), "stop on revision of committed text");
+var fresh = new LiveTail("停用期间");
+Check(fresh.Observe("停用期间新😀\r\n字幕\t", 0) && fresh.TakeStable(1000) == "新😀字幕",
+    "reactivation skips backlog, keeps Unicode, no enter");
+Check(!fresh.Observe("无关的新窗口", 1100), "reject lost alignment");
+var empty = new LiveTail("");
+Check(empty.Observe("第一句话", 0) && empty.TakeStable(600) == "第一句话", "start before speech");
 Console.WriteLine($"{passed} checks passed");

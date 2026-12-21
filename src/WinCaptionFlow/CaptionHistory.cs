@@ -135,7 +135,7 @@ internal sealed class CaptionHistory
     private static int CommonPrefix(ReadOnlySpan<char> a, ReadOnlySpan<char> b) =>
         a.CommonPrefixLength(b);
 
-    private static int Align(string old, string next)
+    internal static int Align(string old, string next)
     {
         int best = CommonPrefix(old, next);
         if (best == old.Length || best == next.Length) return 0;
