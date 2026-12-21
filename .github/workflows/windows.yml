@@ -1,0 +1,55 @@
+name: Windows x64
+
+on:
+  push:
+    branches: [master]
+    paths-ignore: ['**.md']
+  pull_request:
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Publish self-contained WinUI 3 app
+        run: dotnet publish src/WinCaptionFlow/WinCaptionFlow.csproj -c Release -r win-x64 -o artifacts/publish
+      - name: Check single-file layout and launch from a different directory
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem artifacts/publish -Recurse -File -Force)
+          $files | Format-Table FullName, Length
+          if ($files.Count -ne 1 -or $files[0].Name -ne 'WinCaptionFlow.exe') {
+            throw 'Expected exactly one executable'
+          }
+          $exe = $files[0].FullName
+          Get-FileHash $exe | Format-List
+          function Test-Startup {
+            $app = Start-Process -FilePath $exe -ArgumentList '--smoke-test' -PassThru -WindowStyle Hidden
+            if (!$app.WaitForExit(60000)) {
+              $app.Kill()
+              throw 'WinUI startup timed out'
+            }
+            if ($app.ExitCode -ne 0) { throw "Startup failed: $($app.ExitCode)" }
+          }
+          Test-Startup
+          $path = 'artifacts/publish/settings.json'
+          $settings = Get-Content $path -Raw | ConvertFrom-Json
+          if ($settings.schemaVersion -ne 1 -or $null -ne $settings.hotkey) { throw 'Invalid defaults' }
+          Set-Content $path -NoNewline -Value '{broken'
+          Test-Startup
+          if ((Get-Content $path -Raw) -ne '{broken') { throw 'Damaged settings overwritten' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WinCaptionFlow-win-x64-${{ github.sha }}
+          path: artifacts/publish/WinCaptionFlow.exe
+          if-no-files-found: error
+          compression-level: 0

@@ -11,6 +11,11 @@ public partial class App : Application
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         window = new MainWindow();
+        if (Environment.GetCommandLineArgs() is [_, "--smoke-test"])
+        {
+            ((FrameworkElement)window.Content).Loaded += (_, _) =>
+                window.DispatcherQueue.TryEnqueue(() => window.Close());
+        }
         window.Activate();
     }
 }
