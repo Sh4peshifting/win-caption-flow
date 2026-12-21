@@ -24,6 +24,8 @@ Replay("roll", ["甲。乙。", "乙。丙。", "丙。丁。"], "甲。", "乙�
 Replay("partial line", ["开场。请问明天", "问明天几点开会？"], "开场。", "请问明天几点开会？");
 Replay("scroll and edit", ["结束。预算是三", "预算是四万。"], "结束。", "预算是四万。");
 Replay("shrink then grow", ["明天上午开会。", "上午开会。", "上午开会。请准时。"], "明天上午开会。", "请准时。");
+Replay("restore clipped start", ["明天上午开会。", "上午开会。", "明天上午开会。请准时。"], "明天上午开会。", "请准时。");
+Replay("expand after scroll", ["甲。乙。", "乙。丙。", "甲。乙。丙。丁。"], "甲。", "乙。", "丙。", "丁。");
 Replay("distinct repeats", ["好。", "好。好。"], "好。", "好。");
 Replay("quotes", ["他说：“确定吗？！", "他说：“确定吗？！”好。"], "他说：“确定吗？！”", "好。");
 Replay("numbers", ["版本 3.", "版本 3.14。Ready? Yes!"], "版本 3.14。", "Ready?", "Yes!");
@@ -53,6 +55,10 @@ Check(copied == "第一段\r\n第三段" && CaptionRow.Format([]) == "", "copy o
 Feed("第一段新内容第三段已修订", 4200);
 Check(copied == "第一段\r\n第三段" && CaptionRow.Format([h.Rows[2]]) == "第三段已修订", "snapshot copy");
 var rapid = new CaptionHistory();
+var afterPause = new CaptionHistory();
+afterPause.Observe("请问几点开始？", start, 0);
+afterPause.Observe("请问地点在哪里？", start.AddSeconds(4), 4000);
+Check(afterPause.Rows.Count == 2, "independent questions with similar starts");
 for (int i = 0; i < 1000; i++)
     rapid.Observe($"第{i}段。第{i+1}段。", start, 100 * i);
 Check(rapid.Rows.Count == 1001 && rapid.Rows.Select((r, i) => r.Text == $"第{i}段。").All(ok => ok),

@@ -29,8 +29,17 @@ internal sealed class CaptionHistory
         if (next == old) return false;
 
         int shift = Align(old, next);
+        // A new question can start with the same word as the last one. After
+        // silence, don't discard a whole finished sentence on a weak prefix.
+        if (shift == 0 && paused && HasTerminal(old) && CommonPrefix(old, next) * 2 < old.Length)
+            shift = -1;
         int offset;
-        if (shift >= 0)
+        int expanded = FindExpandedWindow(old, next);
+        if (expanded >= 0)
+        {
+            offset = expanded;
+        }
+        else if (shift >= 0)
         {
             offset = windowStart + shift;
         }
@@ -49,9 +58,9 @@ internal sealed class CaptionHistory
         bool extends = shared == buffer.Length;
         int previousEnd = buffer.Length;
         windowStart = offset;
-        disconnected = false;
         if (extends && next.Length == previousEnd - offset) return false; // left edge only
 
+        disconnected = false;
         buffer = buffer[..offset] + next;
         changedAt = ticks;
         pauses.RemoveWhere(p => p > shared || p >= buffer.Length);
@@ -89,9 +98,23 @@ internal sealed class CaptionHistory
         return true;
     }
 
+    // Resizing the source can reveal rows which just scrolled out. Compare the
+    // whole newly revealed prefix, not just the text of one repeated sentence.
+    private int FindExpandedWindow(string old, string next)
+    {
+        if (windowStart == 0 || next.Length <= old.Length || next.StartsWith(old, StringComparison.Ordinal))
+            return -1;
+        int from = Math.Max(0, buffer.Length - next.Length);
+        for (int i = from; i < windowStart; i++)
+            if (next.AsSpan().StartsWith(buffer.AsSpan(i))) return i;
+        return -1;
+    }
+
     private void TrimBuffer()
     {
-        int count = starts.FindLastIndex(start => start <= windowStart);
+        const int resizeContext = 1024;
+        if (windowStart <= resizeContext) return;
+        int count = starts.FindLastIndex(start => start <= windowStart - resizeContext);
         if (count <= 0) return;
         int cut = starts[count];
         buffer = buffer[cut..];

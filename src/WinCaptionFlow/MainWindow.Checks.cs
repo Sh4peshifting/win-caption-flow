@@ -69,6 +69,13 @@ public sealed partial class MainWindow
                 "chronological multi-copy without time");
             Transcript.SelectedItems.Clear();
             Require(!CopyButton.IsEnabled, "clear selection");
+            Transcript.SelectedItems.Add(last);
+            Display(new(SourceState.Reading, "带伞吗？会下雨。"));
+            Display(new(SourceState.Reading, "上午九点。带伞吗？会下雨。记得带伞！"));
+            Transcript.UpdateLayout();
+            Require(Transcript.Items.Count == 6 && Transcript.SelectedItems.Single() == last &&
+                history.Rows[0].Text == "什么时候出发？" && history.Rows[^1].Text == "记得带伞！",
+                "history and selection survive clipping and expansion");
             Console.WriteLine(systemClipboard ? "PASS Windows clipboard" : "PASS in-memory data package");
             Environment.ExitCode = 0;
         }
