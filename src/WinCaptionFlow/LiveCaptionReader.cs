@@ -36,8 +36,13 @@ internal sealed class LiveCaptionReader(bool diagnostics = false)
                 var condition = automation.CreatePropertyCondition(AutomationIdProperty, "CaptionsTextBlock");
                 caption = window.FindFirst(TreeScope.TreeScope_Descendants, condition);
                 if (caption is null)
+                {
+                    var ready = automation.CreatePropertyCondition(AutomationIdProperty, "ReadyToCaptionTextBlock");
+                    if (window.FindFirst(TreeScope.TreeScope_Descendants, ready) != null)
+                        return new(SourceState.WaitingForSpeech, Window: handle);
                     return new(SourceState.WaitingForControl,
                         Method: diagnostics ? DescribeControls(window) : "");
+                }
                 refreshAt = Environment.TickCount64 + 3000;
             }
 

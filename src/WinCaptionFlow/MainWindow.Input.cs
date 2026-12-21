@@ -23,14 +23,20 @@ public sealed partial class MainWindow
 
     private async void ToggleTyping()
     {
-        if (closed || Preferences.Recording) return;
+        if (closed) return;
         if (starting || target != null)
         {
             StopTyping();
             return;
         }
 
+        if (Preferences.Recording) return;
         nint window = NativeInput.GetForegroundWindow();
+        if (window == WinRT.Interop.WindowNative.GetWindowHandle(this))
+        {
+            ShowOff("请先将光标放在目标应用的输入框中。");
+            return;
+        }
         if (testWindow != 0 && window != testWindow) return;
         long token = ++generation;
         starting = true;
@@ -77,7 +83,7 @@ public sealed partial class MainWindow
         try
         {
             var now = Environment.TickCount64;
-            if (!tail.Observe(result.Text, now))
+            if (result.State == SourceState.Reading && !tail.Observe(result.Text, now))
             {
                 StopTyping("无法确定新旧字幕边界，请核对后重新开启。");
                 return;
@@ -89,7 +95,7 @@ public sealed partial class MainWindow
                 StopTyping("焦点或编辑状态已改变。");
                 return;
             }
-            if (NativeInput.ModifiersDown) return;
+            if (result.State != SourceState.Reading || NativeInput.ModifiersDown) return;
             string text = tail.TakeStable(now);
             if (text.Length > 0 && !NativeInput.Write(editor.Window, text))
                 StopTyping("输入未完成，请核对目标应用中的文字。");

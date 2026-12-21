@@ -100,7 +100,7 @@ public sealed partial class MainWindow : Window
 
     private async void Poll(object? sender, object? args)
     {
-        if (busy || closed) return;
+        if (busy || closed || starting) return;
         busy = true;
         var source = reader;
         long token = generation;

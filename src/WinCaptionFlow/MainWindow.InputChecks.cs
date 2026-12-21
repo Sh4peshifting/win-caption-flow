@@ -15,13 +15,14 @@ public sealed partial class MainWindow
         var other = new TextBox { Header = "切换焦点测试" };
         var readOnly = new TextBox { Header = "只读", IsReadOnly = true };
         var password = new PasswordBox { Header = "密码框测试（请勿输入）" };
+        var done = new Button { Content = "验证结束", IsTabStop = false };
         var host = new Window
         {
             Title = "Win Caption Flow · 输入验证",
             Content = new StackPanel
             {
                 Padding = new Thickness(24), Spacing = 12,
-                Children = { box, other, readOnly, password }
+                Children = { box, other, readOnly, password, done }
             }
         };
         host.AppWindow.Resize(new Windows.Graphics.SizeInt32(640, 540));
@@ -124,8 +125,21 @@ public sealed partial class MainWindow
             StopTyping();
             shortcut.Change(null);
             for (int i = 0; busy && i < 60; i++) await Task.Delay(50);
-            await Task.Delay(300);
-            if (!hostClosed) host.Close();
+            if (!hostClosed)
+            {
+                // Release edit focus and UIA providers while the native XAML
+                // controls are still alive. This is specific to in-process tests.
+                box.Select(0, 0);
+                done.IsTabStop = true;
+                done.Focus(FocusState.Programmatic);
+                await Task.Delay(300);
+                await Task.Run(() =>
+                {
+                    GC.Collect();
+                    GC.WaitForPendingFinalizers();
+                });
+                if (!hostClosed) host.Close();
+            }
             await Task.Delay(350);
             if (!closed) Close();
         }
