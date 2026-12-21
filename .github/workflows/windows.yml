@@ -49,9 +49,8 @@ jobs:
           Set-Content $path -NoNewline -Value '{broken'
           Test-Startup
           if ((Get-Content $path -Raw) -ne '{broken') { throw 'Damaged settings overwritten' }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
-          name: WinCaptionFlow-win-x64-${{ github.sha }}
           path: artifacts/publish/WinCaptionFlow.exe
           if-no-files-found: error
-          compression-level: 0
+          archive: false
