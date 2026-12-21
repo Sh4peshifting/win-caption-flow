@@ -1,0 +1,60 @@
+using WinCaptionFlow;
+
+int passed = 0;
+var start = new DateTime(2026, 1, 1, 9, 1, 2);
+void Check(bool condition, string name)
+{
+    if (!condition) throw new Exception(name);
+    Console.WriteLine($"PASS {name}");
+    passed++;
+}
+
+void Replay(string name, string[] frames, params string[] expected)
+{
+    var history = new CaptionHistory();
+    for (int i = 0; i < frames.Length; i++)
+        history.Observe(frames[i], start.AddMilliseconds(300 * i), 300 * i);
+    Check(history.Rows.Select(row => row.Text).SequenceEqual(expected), name);
+}
+
+Replay("duplicates", ["今天", "今天", "今天几号？"], "今天几号？");
+Replay("full revision", ["三点", "四点开会。", "四点开会。带资料吗？"], "四点开会。", "带资料吗？");
+Replay("tail rewrite", ["预算是三", "预算是四", "预算是四万。何时上线？"], "预算是四万。", "何时上线？");
+Replay("roll", ["甲。乙。", "乙。丙。", "丙。丁。"], "甲。", "乙。", "丙。", "丁。");
+Replay("partial line", ["开场。请问明天", "问明天几点开会？"], "开场。", "请问明天几点开会？");
+Replay("scroll and edit", ["结束。预算是三", "预算是四万。"], "结束。", "预算是四万。");
+Replay("shrink then grow", ["明天上午开会。", "上午开会。", "上午开会。请准时。"], "明天上午开会。", "请准时。");
+Replay("distinct repeats", ["好。", "好。好。"], "好。", "好。");
+Replay("quotes", ["他说：“确定吗？！", "他说：“确定吗？！”好。"], "他说：“确定吗？！”", "好。");
+Replay("numbers", ["版本 3.", "版本 3.14。Ready? Yes!"], "版本 3.14。", "Ready?", "Yes!");
+Replay("visual wrap", ["  明天\r\n开会。Hello\nworld!  "], "明天开会。", "Hello world!");
+Replay("replacement after stop", ["第一句。", "下一句。"], "第一句。", "下一句。");
+Replay("blank frame", ["问题", "", "问题。"], "问题。");
+Replay("punctuation revision", ["好。明天？", "好，明天？"], "好，明天？");
+
+var h = new CaptionHistory();
+void Feed(string value, int ms) => h.Observe(value, start.AddMilliseconds(ms), ms);
+Feed("第一", 0);
+var first = h.Rows.Single();
+Feed("第一段", 1000);
+Feed("第一段", 2800);
+Feed("第一段第二段", 3000);
+Check(h.Rows.Count == 2 && h.Rows[1].Text == "第二段", "unchanged frames do not reset pause");
+Feed("第一段新内容", 3300);
+Check(h.Rows.Count == 2 && h.Rows[1].Text == "新内容", "pause survives tail rewrite");
+Check(ReferenceEquals(first, h.Rows[0]) && first.Timestamp == "09:01:02" &&
+      h.Rows[1].Timestamp == "09:01:05", "timestamp and identity preserved");
+h.Disconnect();
+Feed("第一段新内容", 3600);
+Feed("第一段新内容第三段", 3900);
+Check(h.Rows.Count == 3, "reconnect without duplicate");
+var copied = CaptionRow.Format([h.Rows[2], first, first]);
+Check(copied == "第一段\r\n第三段" && CaptionRow.Format([]) == "", "copy order, unique, no metadata");
+Feed("第一段新内容第三段已修订", 4200);
+Check(copied == "第一段\r\n第三段" && CaptionRow.Format([h.Rows[2]]) == "第三段已修订", "snapshot copy");
+var rapid = new CaptionHistory();
+for (int i = 0; i < 1000; i++)
+    rapid.Observe($"第{i}段。第{i+1}段。", start, 100 * i);
+Check(rapid.Rows.Count == 1001 && rapid.Rows.Select((r, i) => r.Text == $"第{i}段。").All(ok => ok),
+    "long rolling session and same-second order");
+Console.WriteLine($"{passed} checks passed");

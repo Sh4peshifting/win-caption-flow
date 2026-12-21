@@ -20,6 +20,8 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
+      - name: Check caption alignment, segmentation and copy output
+        run: dotnet run --project tests/CaptionChecks -c Release
       - name: Publish self-contained WinUI 3 app
         run: |
           dotnet --version
