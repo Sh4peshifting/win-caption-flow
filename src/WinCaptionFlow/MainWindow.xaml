@@ -2,6 +2,7 @@
     x:Class="WinCaptionFlow.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:WinCaptionFlow"
     Title="Win Caption Flow">
     <Grid Padding="28,22,28,20" RowSpacing="16" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
         <Grid.RowDefinitions>
@@ -16,13 +17,16 @@
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
             <TextBlock Text="实时字幕" Style="{ThemeResource TitleTextBlockStyle}" VerticalAlignment="Center"/>
-            <Button x:Name="CopyButton" Grid.Column="1" Style="{ThemeResource AccentButtonStyle}"
-                    AutomationProperties.Name="复制当前字幕" IsEnabled="False" Click="Copy_Click">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <FontIcon Glyph="&#xE8C8;" FontSize="15"/>
-                    <TextBlock Text="复制字幕"/>
-                </StackPanel>
-            </Button>
+            <StackPanel Orientation="Horizontal" Grid.Column="1" Spacing="10" VerticalAlignment="Center">
+                <Button x:Name="Deselect" Content="取消选择" Visibility="Collapsed" Click="Deselect_Click"/>
+                <Button x:Name="CopyButton" Style="{ThemeResource AccentButtonStyle}"
+                        IsEnabled="False" Click="CopySelected_Click">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE8C8;" FontSize="15"/>
+                        <TextBlock x:Name="CopyLabel" Text="复制所选"/>
+                    </StackPanel>
+                </Button>
+            </StackPanel>
         </Grid>
         <StackPanel Grid.Row="1" Spacing="8">
             <InfoBar x:Name="Warning" IsOpen="False" Severity="Warning"/>
@@ -39,16 +43,49 @@
                     <TextBlock Text="按 Win + Ctrl + L 打开系统实时字幕，然后播放语音。"
                                TextWrapping="Wrap" TextAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
                 </StackPanel>
-                <ScrollViewer x:Name="Scroller" Visibility="Collapsed" Padding="20" VerticalScrollBarVisibility="Auto">
-                    <TextBlock x:Name="Transcript" FontSize="20" TextWrapping="Wrap" IsTextSelectionEnabled="True"
-                               AutomationProperties.Name="当前字幕"/>
-                </ScrollViewer>
+                <ListView x:Name="Transcript" Visibility="Collapsed" Padding="6" SelectionMode="Multiple"
+                          SelectionChanged="SelectionChanged" AutomationProperties.Name="字幕段落"
+                          ScrollViewer.HorizontalScrollMode="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListView.ItemContainerStyle>
+                        <Style TargetType="ListViewItem">
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                            <Setter Property="Padding" Value="4,0,10,0"/>
+                        </Style>
+                    </ListView.ItemContainerStyle>
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="local:CaptionRow">
+                            <Grid ColumnSpacing="16" Padding="0,10" MinHeight="56">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="72"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{x:Bind Timestamp}" VerticalAlignment="Top" Margin="0,7,0,0"
+                                           FontFamily="Consolas" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                                <TextBlock Text="{x:Bind Text, Mode=OneWay}" Grid.Column="1" Margin="0,3,0,3"
+                                           FontSize="17" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                <Button Grid.Column="2" Click="CopyRow_Click" Tag="{x:Bind}" VerticalAlignment="Top"
+                                        AutomationProperties.Name="{x:Bind CopyLabel}" ToolTipService.ToolTip="仅复制这一段">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <FontIcon Glyph="&#xE8C8;" FontSize="14"/>
+                                        <TextBlock Text="复制"/>
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
             </Grid>
         </Border>
         <Grid Grid.Row="3">
-            <TextBlock x:Name="Footer" Text="来源为 Windows 实时字幕" VerticalAlignment="Center"
-                       Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
-            <Button HorizontalAlignment="Right" Content="重新连接" Click="Retry_Click"/>
+            <StackPanel Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
+                <TextBlock x:Name="CountLabel" Text="共 0 段" Foreground="{ThemeResource TextFillColorSecondaryBrush}"/>
+                <TextBlock x:Name="Footer" AutomationProperties.LiveSetting="Polite"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                <Button x:Name="Latest" Content="回到最新" Visibility="Collapsed" Click="Latest_Click"/>
+                <Button Content="重新连接" Click="Retry_Click"/>
+            </StackPanel>
         </Grid>
     </Grid>
 </Window>

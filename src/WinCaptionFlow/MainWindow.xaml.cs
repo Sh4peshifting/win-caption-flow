@@ -1,4 +1,6 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using Windows.ApplicationModel.DataTransfer;
 
 namespace WinCaptionFlow;
@@ -6,6 +8,8 @@ namespace WinCaptionFlow;
 public sealed partial class MainWindow : Window
 {
     private readonly DispatcherTimer timer = new();
+    private readonly CaptionHistory history = new();
+    private ScrollViewer? viewport;
     private readonly bool probing = Environment.GetCommandLineArgs() is [_, "--probe", ..];
     private LiveCaptionReader reader;
     private Snapshot? previous;
@@ -17,7 +21,8 @@ public sealed partial class MainWindow : Window
     {
         InitializeComponent();
         reader = new(probing);
-        AppWindow.Resize(new Windows.Graphics.SizeInt32(780, 510));
+        Transcript.ItemsSource = history.Rows;
+        AppWindow.Resize(new Windows.Graphics.SizeInt32(890, 600));
         if (Settings.Initialize() is string error)
         {
             Warning.Message = error;
@@ -76,15 +81,49 @@ public sealed partial class MainWindow : Window
         };
         if (result.State is SourceState.WaitingForSpeech or SourceState.Reading)
             connected = true;
-        if (result.State != SourceState.Reading) return;
+        if (result.State != SourceState.Reading)
+        {
+            if (result.State == SourceState.Closed) history.Disconnect();
+            return;
+        }
 
+        bool follow = AtBottom;
+        if (!history.Observe(result.Text, DateTime.Now, Environment.TickCount64)) return;
         Placeholder.Visibility = Visibility.Collapsed;
-        Scroller.Visibility = Visibility.Visible;
-        CopyButton.IsEnabled = true;
-        Transcript.Text = result.Text;
-        Footer.Text = $"最后更新　{DateTime.Now:HH:mm:ss}";
-        DispatcherQueue.TryEnqueue(() => Scroller.ChangeView(null, Scroller.ScrollableHeight, null, true));
+        Transcript.Visibility = Visibility.Visible;
+        CountLabel.Text = $"共 {history.Rows.Count} 段";
+        if (follow) DispatcherQueue.TryEnqueue(ScrollToLatest);
     }
+
+    private bool AtBottom => viewport == null || viewport.ScrollableHeight - viewport.VerticalOffset < 4;
+
+    private static T? FindChild<T>(DependencyObject root) where T : DependencyObject
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is T element) return element;
+            if (FindChild<T>(child) is T nested) return nested;
+        }
+        return null;
+    }
+
+    private void ScrollToLatest()
+    {
+        if (closed || history.Rows.Count == 0) return;
+        Transcript.ScrollIntoView(history.Rows[^1]);
+        Transcript.UpdateLayout();
+        if (viewport == null)
+        {
+            viewport = FindChild<ScrollViewer>(Transcript);
+            if (viewport == null) return;
+            viewport.ViewChanged += (_, _) =>
+                Latest.Visibility = AtBottom ? Visibility.Collapsed : Visibility.Visible;
+        }
+        viewport.ChangeView(null, viewport.ScrollableHeight, null, true);
+    }
+
+    private void Latest_Click(object sender, RoutedEventArgs e) => ScrollToLatest();
 
     // Exercise the actual window and reader. Never emit transcript text.
     private async void RunProbe(string? marker)
@@ -102,24 +141,44 @@ public sealed partial class MainWindow : Window
             {
                 updates++;
                 matched |= !string.IsNullOrEmpty(marker) &&
-                    Transcript.Text.Contains(marker, StringComparison.OrdinalIgnoreCase);
+                    history.Rows.Any(row => row.Text.Contains(marker, StringComparison.OrdinalIgnoreCase));
             }
-            Console.WriteLine($"{current.State} {current.Method} length={current.Text.Length} updates={updates} matched={matched}");
+            Console.WriteLine($"{current.State} {current.Method} length={current.Text.Length} updates={updates} matched={matched} rows={history.Rows.Count} retained={history.Rows.Sum(row => row.Text.Length)}");
         }
         Environment.ExitCode = updates == 0 ? 2 : marker != null && !matched ? 3 : 0;
         Close();
     }
 
-    private void Copy_Click(object sender, RoutedEventArgs e)
+    private void SelectionChanged(object sender, SelectionChangedEventArgs args)
     {
-        if (string.IsNullOrWhiteSpace(Transcript.Text)) return;
+        int count = Transcript.SelectedItems.Count;
+        CopyButton.IsEnabled = count != 0;
+        CopyLabel.Text = count == 0 ? "复制所选" : $"复制所选 ({count})";
+        Deselect.Visibility = count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        Footer.Text = "";
+    }
+
+    private void Deselect_Click(object sender, RoutedEventArgs args) => Transcript.SelectedItems.Clear();
+
+    private void CopyRow_Click(object sender, RoutedEventArgs args)
+    {
+        if (sender is Button { Tag: CaptionRow row }) Copy([row]);
+    }
+
+    private void CopySelected_Click(object sender, RoutedEventArgs args) =>
+        Copy(Transcript.SelectedItems.Cast<CaptionRow>().ToArray());
+
+    private void Copy(CaptionRow[] rows)
+    {
+        if (rows.Length == 0) return;
+        string text = CaptionRow.Format(rows);
         try
         {
             var data = new DataPackage();
-            data.SetText(Transcript.Text);
+            data.SetText(text);
             Clipboard.SetContent(data);
             Clipboard.Flush();
-            Footer.Text = "已复制当前字幕";
+            Footer.Text = $"已复制 {rows.Length} 段";
         }
         catch (Exception)
         {
