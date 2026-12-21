@@ -6,7 +6,8 @@ namespace WinCaptionFlow;
 public sealed partial class MainWindow : Window
 {
     private readonly DispatcherTimer timer = new();
-    private LiveCaptionReader reader = new();
+    private readonly bool probing = Environment.GetCommandLineArgs() is [_, "--probe", ..];
+    private LiveCaptionReader reader;
     private Snapshot? previous;
     private bool busy;
     private bool closed;
@@ -15,6 +16,7 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        reader = new(probing);
         AppWindow.Resize(new Windows.Graphics.SizeInt32(780, 510));
         if (Settings.Initialize() is string error)
         {
@@ -33,13 +35,13 @@ public sealed partial class MainWindow : Window
             closed = true;
             timer.Stop();
         };
-        if (args is [_, "--probe", ..])
+        if (probing)
             RunProbe(args.ElementAtOrDefault(2));
     }
 
     private void Retry_Click(object sender, RoutedEventArgs e)
     {
-        reader = new();
+        reader = new(probing);
         previous = null;
         Status.Text = "正在重新连接…";
         Poll(null, null);

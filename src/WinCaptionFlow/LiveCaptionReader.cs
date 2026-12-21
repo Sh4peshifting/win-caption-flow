@@ -10,7 +10,7 @@ internal sealed record Snapshot(SourceState State, string Text = "", string Meth
 
 // All COM calls run serially outside the WinUI dispatcher. A failed read invalidates
 // the cached element, for example when the system replaces its caption window.
-internal sealed class LiveCaptionReader
+internal sealed class LiveCaptionReader(bool diagnostics = false)
 {
     private const int AutomationIdProperty = 30011;
     private const int TextPatternId = 10014;
@@ -32,7 +32,9 @@ internal sealed class LiveCaptionReader
                 var window = automation.ElementFromHandle(handle);
                 var condition = automation.CreatePropertyCondition(AutomationIdProperty, "CaptionsTextBlock");
                 caption = window.FindFirst(TreeScope.TreeScope_Descendants, condition);
-                if (caption is null) return new(SourceState.WaitingForControl);
+                if (caption is null)
+                    return new(SourceState.WaitingForControl,
+                        Method: diagnostics ? DescribeControls(window) : "");
                 refreshAt = Environment.TickCount64 + 3000;
             }
 
@@ -58,6 +60,21 @@ internal sealed class LiveCaptionReader
         }
     }
 
+    // Only inspect static control identifiers in the native window. In particular,
+    // never dump accessible names, values or document text into probe output.
+    private string DescribeControls(IUIAutomationElement window)
+    {
+        var controls = window.FindAll(TreeScope.TreeScope_Descendants, automation!.CreateTrueCondition());
+        var ids = new HashSet<string>();
+        for (int i = 0; i < Math.Min(controls.Length, 80); i++)
+        {
+            var id = controls.GetElement(i).CurrentAutomationId;
+            if (id is { Length: > 0 and <= 64 } && id.All(c => char.IsAsciiLetterOrDigit(c) || c == '_'))
+                ids.Add(id);
+        }
+        return $"controls={controls.Length} ids=[{string.Join(",", ids)}]";
+    }
+
     private static IntPtr FindWindow()
     {
         var processes = Process.GetProcessesByName("LiveCaptions");
@@ -66,7 +83,9 @@ internal sealed class LiveCaptionReader
             foreach (var process in processes)
             {
                 var handle = process.MainWindowHandle;
-                if (handle != IntPtr.Zero) return handle;
+                if (handle != IntPtr.Zero && string.Equals(process.MainModule?.FileName,
+                    Path.Combine(Environment.SystemDirectory, "LiveCaptions.exe"), StringComparison.OrdinalIgnoreCase))
+                    return handle;
             }
             return IntPtr.Zero;
         }
