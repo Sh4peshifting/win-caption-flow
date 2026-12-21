@@ -1,6 +1,6 @@
 # 技术方案与待验证项
 
-当前版本使用 C#、.NET 10、Windows App SDK 1.8.12 和 WinUI 3，目标为 Windows 11 x64。项目依赖见 [WinCaptionFlow.csproj](../src/WinCaptionFlow/WinCaptionFlow.csproj)，构建步骤见 [Windows 工作流](../.github/workflows/windows.yml)。已实现会话内字幕整理和复制。热键与焦点输入仍处于设计阶段。
+当前版本使用 C#、.NET 10、Windows App SDK 1.8.12 和 WinUI 3，目标为 Windows 11 x64。项目依赖见 [WinCaptionFlow.csproj](../src/WinCaptionFlow/WinCaptionFlow.csproj)，构建步骤见 [Windows 工作流](../.github/workflows/windows.yml)。应用支持会话内字幕整理、复制、设置页绑定快捷键，以及向焦点输入框追加新字幕。
 
 ## 先验证三项关键能力
 
@@ -25,10 +25,11 @@
 
 ## 全局快捷键与输入
 
-- 在窗口消息循环中使用 [RegisterHotKey](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-registerhotkey) 和 `MOD_NOREPEAT`，处理 `WM_HOTKEY`。绑定变更时先验证新组合键，再替换旧绑定。保存失败回滚，退出释放注册。
-- 开启时记录当前前台窗口、焦点元素和最新快照范围。将当时所有可见文本连同尚不稳定的尾部标为既有内容。后续对齐时跟踪该边界，避免把旧尾部变稳定误判为新增。已发文字即使被系统改写也不回删，列表仍可显示修订。
-- 等快捷键修饰键释放后再输入。每批发送前复核会话编号、焦点、可编辑性、密码属性和选区，避免替换已选正文。停用或失焦时使会话失效并丢弃队列。重新启用创建新会话。
-- 评估 [SendInput](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-sendinput) 的 Unicode 文本输入方式，过滤控制字符，将换行转换为空格，不借用剪贴板。它受 Windows 权限隔离限制，且焦点检查与输入无法原子完成。短批发送并检测部分写入，异常时停用并提示核对，不自动重试或提权。对无法安全识别的编辑器保留手动复制路径。
+- [设置页](../src/WinCaptionFlow/SettingsPage.xaml) 只在录制按钮获得焦点时处理按键。[GlobalShortcut](../src/WinCaptionFlow/GlobalShortcut.cs) 在主窗口使用 [RegisterHotKey](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-registerhotkey) 和 `MOD_NOREPEAT`，处理 `WM_HOTKEY`。先以独立 ID 注册新组合键，配置保存成功后才注销旧组合。失败则回滚，关闭窗口时释放注册。
+- [输入会话](../src/WinCaptionFlow/MainWindow.Input.cs) 开启时重新读取系统快照，排除当时已有的全部可见正文。识别到系统的 `ReadyToCaptionTextBlock` 表示已就绪但当前没有正文。只有能确认来源可用时才启动。停用、断开或重新连接会使旧的异步结果失效，丢弃未发送内容。
+- [LiveTail](../src/WinCaptionFlow/LiveTail.cs) 不依赖段落完成或历史选择。按快照的前缀及滚动重叠跟踪已发送位置，记录未发字符的首次出现时间，变化的尾部重新计时。约每 250 毫秒检查一次，稳定 600 毫秒后按完整文本元素分批输出。若修订跨过已发送位置或无法可靠对齐，停止输入，不尝试删除已发文字。
+- [EditorTarget](../src/WinCaptionFlow/EditorTarget.cs) 在后台读取 UI Automation 焦点和选区端点，检查控件为可编辑、非密码、启用的 Edit 或 Document。每次复核前台窗口、进程、控件运行时 ID 及选区状态，不读取编辑器正文。无法确认安全状态时拒绝输入。检查基于轮询，无法保证捕获两次检查之间非常短暂的焦点切换。
+- 等修饰键释放后使用 [SendInput](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-sendinput) 的 Unicode 模式，过滤控制字符，不借用剪贴板。它受 Windows 权限隔离限制，且焦点检查与输入无法原子完成。写入数量不符时停用并提示核对，不自动重试或提权。目标应用忽略合成按键时，系统返回成功也不保证文字已显示。
 
 ## 单文件与配置
 
@@ -43,4 +44,4 @@
 }
 ```
 
-设置保存先校验，再在同目录写入临时文件并替换。损坏或版本未知时保留原件并提示。只保存有效组合键等偏好，启动时重新注册，不持久化输入开启状态、焦点目标或字幕。
+绑定后 `hotkey` 为含 `Modifiers` 和 `Key` 的对象，使用 Win32 修饰键位和虚拟键码，例如 Ctrl + Shift + K 对应 6 和 75。[设置保存](../src/WinCaptionFlow/Settings.cs) 先校验，再在同目录写入临时文件并替换。损坏或版本未知时保留原件并提示。只保存有效组合键等偏好，启动时重新注册，不持久化输入开启状态、焦点目标或字幕。
