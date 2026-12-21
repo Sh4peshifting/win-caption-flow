@@ -8,6 +8,7 @@ namespace WinCaptionFlow;
 public sealed partial class MainWindow : Window
 {
     private readonly DispatcherTimer timer = new();
+    private readonly Settings settings = Settings.Portable();
     private readonly CaptionHistory history = new();
     private ScrollViewer? viewport;
     private readonly bool probing = Environment.GetCommandLineArgs() is [_, "--probe", ..];
@@ -23,7 +24,7 @@ public sealed partial class MainWindow : Window
         reader = new(probing);
         Transcript.ItemsSource = history.Rows;
         AppWindow.Resize(new Windows.Graphics.SizeInt32(890, 600));
-        if (Settings.Initialize() is string error)
+        if (settings.Initialize() is string error)
         {
             Warning.Message = error;
             Warning.IsOpen = true;

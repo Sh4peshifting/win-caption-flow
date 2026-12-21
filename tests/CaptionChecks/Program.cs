@@ -63,4 +63,21 @@ for (int i = 0; i < 1000; i++)
     rapid.Observe($"第{i}段。第{i+1}段。", start, 100 * i);
 Check(rapid.Rows.Count == 1001 && rapid.Rows.Select((r, i) => r.Text == $"第{i}段。").All(ok => ok),
     "long rolling session and same-second order");
+var path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+try
+{
+    var settings = new Settings(path);
+    var binding = new Shortcut(6, 75);
+    Check(settings.Initialize() == null && settings.Binding == null, "no default shortcut");
+    Check(binding.ToString() == "Ctrl + Shift + K" && settings.Save(binding) == null, "save chord");
+    var restored = new Settings(path);
+    Check(restored.Initialize() == null && restored.Binding == binding, "restore chord");
+    Check(restored.Save(new(4, 65)) != null && restored.Binding == binding, "reject shift-only");
+    Check(restored.Save(null) == null && restored.Binding == null, "clear binding");
+    File.WriteAllText(path, """{"schemaVersion":1,"hotkey":{"Modifiers":9,"Key":75}}""");
+    var broken = new Settings(path);
+    Check(broken.Initialize() != null && broken.Save(binding) != null && File.ReadAllText(path).Contains(":9"),
+        "preserve unknown binding");
+}
+finally { File.Delete(path); }
 Console.WriteLine($"{passed} checks passed");

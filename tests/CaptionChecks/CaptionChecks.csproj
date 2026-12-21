@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../src/WinCaptionFlow/Settings.cs" />
     <Compile Include="../../src/WinCaptionFlow/CaptionHistory.cs" />
     <Compile Include="../../src/WinCaptionFlow/CaptionRow.cs" />
     <Compile Include="../../src/WinCaptionFlow/SentenceSplitter.cs" />
