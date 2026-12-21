@@ -21,7 +21,9 @@ jobs:
         with:
           dotnet-version: '10.0.x'
       - name: Publish self-contained WinUI 3 app
-        run: dotnet publish src/WinCaptionFlow/WinCaptionFlow.csproj -c Release -r win-x64 -o artifacts/publish
+        run: |
+          dotnet --version
+          dotnet publish src/WinCaptionFlow/WinCaptionFlow.csproj -c Release -r win-x64 -o artifacts/publish
       - name: Check single-file layout and launch from a different directory
         shell: pwsh
         run: |
