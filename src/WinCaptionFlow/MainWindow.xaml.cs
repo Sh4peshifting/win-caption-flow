@@ -9,6 +9,7 @@ public sealed partial class MainWindow : Window
 {
     private readonly DispatcherTimer timer = new();
     private readonly Settings settings = Settings.Portable();
+    private readonly GlobalShortcut shortcut;
     private readonly CaptionHistory history = new();
     private ScrollViewer? viewport;
     private readonly bool probing = Environment.GetCommandLineArgs() is [_, "--probe", ..];
@@ -23,7 +24,17 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
         reader = new(probing);
         Transcript.ItemsSource = history.Rows;
-        AppWindow.Resize(new Windows.Graphics.SizeInt32(890, 600));
+        AppWindow.Resize(new Windows.Graphics.SizeInt32(940, 720));
+        Navigation.SelectedItem = CaptionsTab;
+        Navigation.SelectionChanged += (_, _) =>
+        {
+            bool showSettings = Navigation.SelectedItem == SettingsTab;
+            Preferences.CancelRecording();
+            Preferences.Visibility = showSettings ? Visibility.Visible : Visibility.Collapsed;
+            CaptionPage.Visibility = showSettings ? Visibility.Collapsed : Visibility.Visible;
+        };
+        shortcut = new(WinRT.Interop.WindowNative.GetWindowHandle(this));
+        Closed += (_, _) => shortcut.Dispose();
         if (settings.Initialize() is string error)
         {
             Warning.Message = error;
@@ -31,6 +42,15 @@ public sealed partial class MainWindow : Window
         }
 
         var args = Environment.GetCommandLineArgs();
+        string? registration = args.Length == 1 ? shortcut.Change(settings.Binding) : null;
+        Preferences.ShowBinding(shortcut.Current, registration);
+        ShowOff(registration);
+        Preferences.Apply = value =>
+        {
+            var failure = shortcut.Change(value, settings);
+            ShowOff(failure);
+            return failure;
+        };
         if (args is [_, "--smoke-test"]) return;
         if (args is [_, "--check-list", ..])
         {
@@ -49,6 +69,12 @@ public sealed partial class MainWindow : Window
         };
         if (probing)
             RunProbe(args.ElementAtOrDefault(2));
+    }
+
+    private void ShowOff(string? reason = null)
+    {
+        string label = shortcut.Current?.ToString() ?? "请在设置页绑定快捷键";
+        InputStatus.Text = $"实时输入已关闭　·　{label}" + (reason == null ? "" : $"　{reason}");
     }
 
     private void Retry_Click(object sender, RoutedEventArgs e)

@@ -48,6 +48,10 @@ public sealed partial class MainWindow
             string time = last.Timestamp;
             Transcript.SelectedItems.Add(last);
             Transcript.SelectedItems.Add(history.Rows[0]);
+            Navigation.SelectedItem = SettingsTab;
+            Require(Preferences.Visibility == Visibility.Visible && CaptionPage.Visibility == Visibility.Collapsed,
+                "independent settings page");
+            Navigation.SelectedItem = CaptionsTab;
             Display(new(SourceState.Reading, "什么时候出发？稍等。上午九点。带伞吗？"));
             Transcript.UpdateLayout();
             Require(Transcript.Items.Count == 4 && CopyButton.IsEnabled &&
